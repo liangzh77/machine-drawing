@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>手部追踪画图应用</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #1a1a1a;
+        }
+
+        #container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #video {
+            position: absolute;
+            transform: scaleX(-1);
+            opacity: 0.3;
+            z-index: 1;
+        }
+
+        #skeletonCanvas {
+            position: absolute;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        #canvas {
+            position: absolute;
+            cursor: crosshair;
+            z-index: 3;
+            background: transparent;
+        }
+
+        #controls {
+            position: fixed;
+            top: 20px;
+            right: 0;
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px;
+            padding-right: 0;
+            border-radius: 10px 0 0 10px;
+            color: white;
+        }
+
+        #controls > * {
+            margin-right: 20px;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+
+        button:hover {
+            background: #45a049;
+        }
+
+        button.danger {
+            background: #f44336;
+        }
+
+        button.danger:hover {
+            background: #da190b;
+        }
+
+        input[type="color"] {
+            width: 100%;
+            height: 40px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        input[type="range"] {
+            width: 100%;
+        }
+
+        #status {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            z-index: 10;
+            font-size: 14px;
+        }
+
+        .pinching {
+            color: #4CAF50;
+            font-weight: bold;
+        }
+
+        #loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            z-index: 100;
+            text-align: center;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        /* 顶部手势菜单 */
+        #gestureMenu {
+            position: fixed;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 10;
+            background: rgba(0, 0, 0, 0.85);
+            padding: 15px 20px;
+            padding-top: 0;
+            border-radius: 0 0 15px 15px;
+            color: white;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+
+        .color-box {
+            width: 100px;
+            height: 100px;
+            border-radius: 10px;
+            cursor: pointer;
+            border: 4px solid transparent;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .color-box:hover {
+            transform: scale(1.1);
+        }
+
+        .color-box.selected {
+            border-color: white;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        .size-box {
+            width: 100px;
+            height: 100px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 4px solid transparent;
+            transition: all 0.2s;
+            position: relative;
+        }
+
+        .size-box:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .size-box.selected {
+            border-color: white;
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        .size-dot {
+            background: white;
+            border-radius: 50%;
+        }
+
+        .action-button {
+            width: 100px;
+            height: 100px;
+            margin-bottom: 15px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 4px solid transparent;
+            border-radius: 10px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .action-button:hover {
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .action-button.selected {
+            border-color: white;
+            background: rgba(255, 255, 255, 0.4);
+        }
+
+        /* 悬停进度圈 */
+        .hover-progress {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            pointer-events: none;
+        }
+
+        .hover-progress svg {
+            width: 100%;
+            height: 100%;
+            transform: rotate(-90deg);
+            filter: drop-shadow(0 0 4px rgba(76, 175, 80, 0.8));
+        }
+
+        .hover-progress circle {
+            fill: none;
+            stroke: #4CAF50;
+            stroke-width: 3;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 0.1s linear;
+        }
+
+        /* 进度圈背景 */
+        .hover-progress::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30px;
+            height: 30px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 50%;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <h2>正在加载手部追踪模型...</h2>
+        <p>首次加载可能需要一些时间</p>
+    </div>
+
+    <div id="container">
+        <video id="video" autoplay playsinline></video>
+        <canvas id="skeletonCanvas"></canvas>
+        <canvas id="canvas"></canvas>
+    </div>
+
+    <div id="controls">
+        <h3 style="margin-bottom: 15px;">🎨 画图控制</h3>
+
+        <div class="control-group">
+            <label>背景透明度：<span id="opacityValue">30</span>%</label>
+            <input type="range" id="bgOpacity" min="0" max="100" value="30">
+        </div>
+
+        <div class="control-group">
+            <label>
+                <input type="checkbox" id="showHands" checked> 🖐️ 显示手部骨骼
+            </label>
+        </div>
+
+        <button onclick="saveDrawing()">💾 保存图片</button>
+        <button class="danger" onclick="toggleCamera()">📷 关闭摄像头</button>
+    </div>
+
+    <div id="status">
+        状态: <span id="statusText">初始化中...</span>
+    </div>
+
+    <!-- 顶部手势菜单 -->
+    <div id="gestureMenu">
+        <!-- 颜色 -->
+        <div class="color-box selected" data-color="#ff0000" style="background: #ff0000;"></div>
+        <div class="color-box" data-color="#0000ff" style="background: #0000ff;"></div>
+        <div class="color-box" data-color="#00ff00" style="background: #00ff00;"></div>
+        <div class="color-box" data-color="#ffff00" style="background: #ffff00;"></div>
+        <div class="color-box" data-color="#ff00ff" style="background: #ff00ff;"></div>
+        <div class="color-box" data-color="#ff9900" style="background: #ff9900;"></div>
+        <div class="color-box" data-color="#ffffff" style="background: #ffffff;"></div>
+        <div class="color-box" data-color="#000000" style="background: #000000;"></div>
+
+        <!-- 分隔线 -->
+        <div style="width: 2px; height: 60px; background: rgba(255,255,255,0.3); margin: 0 15px;"></div>
+
+        <!-- 画笔粗细 -->
+        <div class="size-box" data-size="2">
+            <div class="size-dot" style="width: 4px; height: 4px;"></div>
+        </div>
+        <div class="size-box selected" data-size="8">
+            <div class="size-dot" style="width: 16px; height: 16px;"></div>
+        </div>
+        <div class="size-box" data-size="15">
+            <div class="size-dot" style="width: 30px; height: 30px;"></div>
+        </div>
+        <div class="size-box" data-size="35">
+            <div class="size-dot" style="width: 50px; height: 50px;"></div>
+        </div>
+        <div class="size-box" data-size="60">
+            <div class="size-dot" style="width: 70px; height: 70px;"></div>
+        </div>
+
+        <!-- 分隔线 -->
+        <div style="width: 2px; height: 60px; background: rgba(255,255,255,0.3); margin: 0 15px;"></div>
+
+        <!-- 操作按钮 -->
+        <button class="action-button" id="clearBtn">🗑️</button>
+    </div>
+
+    <!-- MediaPipe Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+
+    <script src="app.js"></script>
+</body>
+</html>

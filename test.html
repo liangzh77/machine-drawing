@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>诊断测试页面</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #00ff00;
+        }
+        .test {
+            margin: 10px 0;
+            padding: 10px;
+            background: #2a2a2a;
+            border-left: 3px solid #00ff00;
+        }
+        .error {
+            border-left-color: #ff0000;
+            color: #ff0000;
+        }
+        .success {
+            border-left-color: #00ff00;
+            color: #00ff00;
+        }
+        button {
+            background: #00ff00;
+            color: #000;
+            border: none;
+            padding: 10px 20px;
+            margin: 10px 0;
+            cursor: pointer;
+            font-size: 16px;
+        }
+    </style>
+</head>
+<body>
+    <h1>🔍 诊断测试页面</h1>
+    <div id="results"></div>
+    <button onclick="testCamera()">测试摄像头权限</button>
+
+    <script>
+        const results = document.getElementById('results');
+
+        function addResult(message, isSuccess = true) {
+            const div = document.createElement('div');
+            div.className = `test ${isSuccess ? 'success' : 'error'}`;
+            div.textContent = message;
+            results.appendChild(div);
+        }
+
+        // 测试 1: 基本 JavaScript
+        addResult('✓ JavaScript 正在运行');
+
+        // 测试 2: 检查浏览器信息
+        addResult(`✓ 浏览器: ${navigator.userAgent}`);
+
+        // 测试 3: 检查是否支持 getUserMedia
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            addResult('✓ 浏览器支持摄像头访问 (getUserMedia)');
+        } else {
+            addResult('✗ 浏览器不支持摄像头访问', false);
+        }
+
+        // 测试 4: 检查是否支持 Canvas
+        const canvas = document.createElement('canvas');
+        if (canvas.getContext && canvas.getContext('2d')) {
+            addResult('✓ 浏览器支持 Canvas');
+        } else {
+            addResult('✗ 浏览器不支持 Canvas', false);
+        }
+
+        // 测试 5: 尝试加载 MediaPipe 库
+        addResult('正在加载 MediaPipe 库...');
+
+        const scripts = [
+            'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js',
+            'https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js',
+            'https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js'
+        ];
+
+        let loadedCount = 0;
+
+        scripts.forEach((src, index) => {
+            const script = document.createElement('script');
+            script.src = src;
+            script.onload = () => {
+                loadedCount++;
+                addResult(`✓ 加载成功: ${src}`);
+
+                if (loadedCount === scripts.length) {
+                    setTimeout(() => {
+                        if (typeof Hands !== 'undefined') {
+                            addResult('✓ MediaPipe Hands 库可用');
+                        } else {
+                            addResult('✗ MediaPipe Hands 库不可用', false);
+                        }
+
+                        if (typeof Camera !== 'undefined') {
+                            addResult('✓ Camera 工具可用');
+                        } else {
+                            addResult('✗ Camera 工具不可用', false);
+                        }
+                    }, 500);
+                }
+            };
+            script.onerror = () => {
+                addResult(`✗ 加载失败: ${src}`, false);
+            };
+            document.head.appendChild(script);
+        });
+
+        // 测试摄像头函数
+        async function testCamera() {
+            try {
+                addResult('正在请求摄像头权限...');
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                addResult('✓ 摄像头访问成功！');
+                stream.getTracks().forEach(track => track.stop());
+            } catch (err) {
+                addResult(`✗ 摄像头访问失败: ${err.message}`, false);
+            }
+        }
+
+        // 检查是否是通过 HTTP/HTTPS 访问
+        if (location.protocol === 'file:') {
+            addResult('⚠ 警告: 你正在使用 file:// 协议，建议使用本地服务器 (http://)', false);
+        } else {
+            addResult(`✓ 使用 ${location.protocol} 协议`);
+        }
+    </script>
+</body>
+</html>
